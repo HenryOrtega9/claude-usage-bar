@@ -101,12 +101,17 @@ build_app_bundle() {
     ditto "$resource_bundle" "$APP_BUNDLE/Contents/Resources/$(basename "$resource_bundle")"
 
     echo "==> Compiling Asset Catalog..."
-    actool --compile "$APP_BUNDLE/Contents/Resources" \
-           --platform macosx \
-           --minimum-deployment-target 14.0 \
-           --app-icon AppIcon \
-           --output-partial-info-plist /dev/null \
-           "$PROJECT_DIR/Resources/Assets.xcassets" > /dev/null
+    if actool --version >/dev/null 2>&1; then
+        actool --compile "$APP_BUNDLE/Contents/Resources" \
+               --platform macosx \
+               --minimum-deployment-target 14.0 \
+               --app-icon AppIcon \
+               --output-partial-info-plist /dev/null \
+               "$PROJECT_DIR/Resources/Assets.xcassets" > /dev/null
+    else
+        echo "    actool unavailable (full Xcode not installed); skipping app-icon compile."
+        echo "    App will use a generic icon. Install Xcode and rebuild to fix."
+    fi
 
     local sparkle_framework
     sparkle_framework="$(find "$BUILD_DIR" -path '*/Sparkle.framework' -type d | head -n 1 || true)"
