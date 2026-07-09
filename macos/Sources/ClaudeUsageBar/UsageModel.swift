@@ -5,6 +5,8 @@ struct UsageResponse: Codable {
     let sevenDay: UsageBucket?
     let sevenDayOpus: UsageBucket?
     let sevenDaySonnet: UsageBucket?
+    let sevenDayDesign: UsageBucket?
+    let limits: [LimitEntry]?
     let extraUsage: ExtraUsage?
 
     enum CodingKeys: String, CodingKey {
@@ -12,6 +14,8 @@ struct UsageResponse: Codable {
         case sevenDay = "seven_day"
         case sevenDayOpus = "seven_day_opus"
         case sevenDaySonnet = "seven_day_sonnet"
+        case sevenDayDesign = "seven_day_omelette"
+        case limits
         case extraUsage = "extra_usage"
     }
 
@@ -37,8 +41,88 @@ struct UsageResponse: Codable {
                 resetInterval: 7 * 24 * 60 * 60,
                 now: now
             ),
+            sevenDayDesign: sevenDayDesign?.reconciled(
+                with: previous?.sevenDayDesign,
+                resetInterval: 7 * 24 * 60 * 60,
+                now: now
+            ),
+            limits: limits?.map { entry in
+                let match = previous?.limits?.first {
+                    $0.kind == entry.kind && $0.scopeName == entry.scopeName
+                }
+                return entry.reconciled(with: match, now: now)
+            },
             extraUsage: extraUsage
         )
+    }
+}
+
+/// Entry in the `limits` array, the breakdown the Claude apps display
+/// (session, weekly all-models, and per-model scoped weekly limits).
+struct LimitEntry: Codable {
+    let kind: String?
+    let group: String?
+    let percent: Double?
+    let resetsAt: String?
+    let scope: LimitScope?
+
+    enum CodingKeys: String, CodingKey {
+        case kind
+        case group
+        case percent
+        case scope
+        case resetsAt = "resets_at"
+    }
+
+    var scopeName: String? {
+        scope?.model?.displayName ?? scope?.surface?.displayName
+    }
+
+    var bucket: UsageBucket {
+        UsageBucket(utilization: percent, resetsAt: resetsAt)
+    }
+
+    var displayLabel: String {
+        switch kind {
+        case "session": return "Current Session"
+        case "weekly_all": return "7-Day (All Models)"
+        default:
+            if let scopeName { return "7-Day \(scopeName)" }
+            return "7-Day (Other)"
+        }
+    }
+
+    func reconciled(with previous: LimitEntry?, now: Date) -> LimitEntry {
+        let interval: TimeInterval = kind == "session"
+            ? 5 * 60 * 60
+            : 7 * 24 * 60 * 60
+        let reconciledBucket = bucket.reconciled(
+            with: previous?.bucket,
+            resetInterval: interval,
+            now: now
+        )
+        return LimitEntry(
+            kind: kind,
+            group: group,
+            percent: percent,
+            resetsAt: reconciledBucket.resetsAt,
+            scope: scope
+        )
+    }
+}
+
+struct LimitScope: Codable {
+    let model: LimitScopeEntity?
+    let surface: LimitScopeEntity?
+}
+
+struct LimitScopeEntity: Codable {
+    let id: String?
+    let displayName: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case displayName = "display_name"
     }
 }
 

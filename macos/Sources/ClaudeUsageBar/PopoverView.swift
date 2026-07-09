@@ -64,26 +64,12 @@ struct PopoverView: View {
 
     @ViewBuilder
     private var usageView: some View {
-        UsageBucketRow(
-            label: "5-Hour Window",
-            bucket: service.usage?.fiveHour
-        )
-
-        UsageBucketRow(
-            label: "7-Day Window",
-            bucket: service.usage?.sevenDay
-        )
-
-        if let opus = service.usage?.sevenDayOpus,
-           opus.utilization != nil {
-            Divider()
-            Text("Per-Model (7 day)")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            UsageBucketRow(label: "Opus", bucket: opus)
-            if let sonnet = service.usage?.sevenDaySonnet {
-                UsageBucketRow(label: "Sonnet", bucket: sonnet)
+        if let limits = service.usage?.limits, !limits.isEmpty {
+            ForEach(Array(limits.enumerated()), id: \.offset) { _, entry in
+                UsageBucketRow(label: entry.displayLabel, bucket: entry.bucket)
             }
+        } else {
+            legacyBucketRows
         }
 
         if let extra = service.usage?.extraUsage, extra.isEnabled {
@@ -139,6 +125,36 @@ struct PopoverView: View {
                 .buttonStyle(.borderless)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    /// Fallback for older API responses that lack the `limits` array.
+    @ViewBuilder
+    private var legacyBucketRows: some View {
+        UsageBucketRow(
+            label: "5-Hour Window",
+            bucket: service.usage?.fiveHour
+        )
+
+        UsageBucketRow(
+            label: "7-Day Window",
+            bucket: service.usage?.sevenDay
+        )
+
+        if let sonnet = service.usage?.sevenDaySonnet,
+           sonnet.utilization != nil {
+            UsageBucketRow(label: "7-Day Sonnet", bucket: sonnet)
+        }
+
+        if let design = service.usage?.sevenDayDesign,
+           let designUtilization = design.utilization,
+           designUtilization > 0 {
+            UsageBucketRow(label: "Claude Design weekly", bucket: design)
+        }
+
+        if let opus = service.usage?.sevenDayOpus,
+           opus.utilization != nil {
+            UsageBucketRow(label: "7-Day Opus", bucket: opus)
         }
     }
 
@@ -332,6 +348,10 @@ private struct ExtraUsageRow: View {
                 }
                 ProgressView(value: (extra.utilization ?? 0) / 100.0, total: 1.0)
                     .tint(.blue)
+                Text("\(ExtraUsage.formatUSD(max(0, limit - used))) available")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
             }
         }
     }
