@@ -5,12 +5,15 @@ struct UsageDataPoint: Codable, Identifiable {
     let timestamp: Date
     let pct5h: Double
     let pct7d: Double
+    /// Per-model weekly limit (Fable). Nil on points recorded before it was tracked.
+    let pctScoped: Double?
 
-    init(timestamp: Date = Date(), pct5h: Double, pct7d: Double) {
+    init(timestamp: Date = Date(), pct5h: Double, pct7d: Double, pctScoped: Double? = nil) {
         self.id = UUID()
         self.timestamp = timestamp
         self.pct5h = pct5h
         self.pct7d = pct7d
+        self.pctScoped = pctScoped
     }
 }
 

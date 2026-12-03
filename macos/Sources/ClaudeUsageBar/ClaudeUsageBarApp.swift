@@ -17,7 +17,9 @@ struct ClaudeUsageBarApp: App {
             )
         } label: {
             Image(nsImage: service.isAuthenticated
-                ? renderIcon(pct5h: service.pct5h, pct7d: service.pct7d)
+                ? (service.showsSessionLimit
+                    ? renderIcon(top: ("5h", service.pct5h), bottom: ("7d", service.pct7d))
+                    : renderIcon(top: ("7d", service.pct7d), bottom: (service.scopedShortLabel, service.pctScoped ?? 0)))
                 : renderUnauthenticatedIcon()
             )
                 .task {

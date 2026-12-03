@@ -2,6 +2,49 @@ import XCTest
 @testable import ClaudeUsageBar
 
 final class UsageModelTests: XCTestCase {
+    func testUltraPayloadHasNoSessionLimitAndExposesFable() throws {
+        let json = """
+        {"five_hour": null, "seven_day": {"utilization": 40.0, "resets_at": "2026-12-07T16:59:59Z"},
+         "limits": [
+          {"kind": "weekly_all", "group": "weekly", "percent": 40, "resets_at": "2026-12-07T16:59:59Z", "scope": null},
+          {"kind": "weekly_scoped", "group": "weekly", "percent": 33, "resets_at": "2026-12-07T16:59:59Z",
+           "scope": {"model": {"id": null, "display_name": "Fable"}, "surface": null}}
+         ]}
+        """
+        let usage = try JSONDecoder().decode(UsageResponse.self, from: Data(json.utf8))
+        XCTAssertFalse(usage.hasSessionLimit)
+        XCTAssertEqual(usage.scopedWeekly?.scopeName, "Fable")
+        XCTAssertEqual(usage.scopedWeekly?.percent, 33)
+    }
+
+    func testMaxPayloadHasSessionLimit() throws {
+        let json = """
+        {"five_hour": {"utilization": 12.0, "resets_at": "2026-12-02T20:00:00Z"},
+         "limits": [
+          {"kind": "session", "group": "session", "percent": 12, "resets_at": "2026-12-02T20:00:00Z", "scope": null},
+          {"kind": "weekly_all", "group": "weekly", "percent": 40, "resets_at": "2026-12-07T16:59:59Z", "scope": null}
+         ]}
+        """
+        let usage = try JSONDecoder().decode(UsageResponse.self, from: Data(json.utf8))
+        XCTAssertTrue(usage.hasSessionLimit)
+    }
+
+    func testLegacyPayloadWithoutLimitsFallsBackToFiveHourBucket() throws {
+        let json = """
+        {"five_hour": {"utilization": 5.0, "resets_at": "2026-12-02T20:00:00Z"}}
+        """
+        let usage = try JSONDecoder().decode(UsageResponse.self, from: Data(json.utf8))
+        XCTAssertTrue(usage.hasSessionLimit)
+    }
+
+    func testHistoryPointsWithoutScopedValueStillDecode() throws {
+        let json = """
+        {"id": "6F9619FF-8B86-D011-B42D-00C04FC964FF", "timestamp": 0, "pct5h": 0.1, "pct7d": 0.4}
+        """
+        let point = try JSONDecoder().decode(UsageDataPoint.self, from: Data(json.utf8))
+        XCTAssertNil(point.pctScoped)
+    }
+
     func testResetDateParsesTimestampWithoutTimezoneAsUTC() throws {
         let bucket = UsageBucket(
             utilization: 25.0,

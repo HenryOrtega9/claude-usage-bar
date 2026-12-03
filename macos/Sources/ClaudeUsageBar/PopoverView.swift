@@ -78,7 +78,11 @@ struct PopoverView: View {
         }
 
         Divider()
-        UsageChartView(historyService: historyService)
+        UsageChartView(
+            historyService: historyService,
+            showsSession: service.showsSessionLimit,
+            scopedName: service.scopedName
+        )
 
         if let error = service.lastError {
             Divider()

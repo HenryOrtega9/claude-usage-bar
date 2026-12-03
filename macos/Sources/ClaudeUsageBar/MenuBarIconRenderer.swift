@@ -18,26 +18,28 @@ private struct CachedLabel {
     let size: NSSize
 }
 
-private let cachedLabels: [String: CachedLabel] = {
+private var cachedLabels: [String: CachedLabel] = [:]
+
+private func label(_ text: String) -> CachedLabel {
+    if let cached = cachedLabels[text] { return cached }
     let font = NSFont.monospacedSystemFont(ofSize: fontSize, weight: .medium)
     let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.black]
-    var result = [String: CachedLabel]()
-    for label in ["5h", "7d"] {
-        let str = NSAttributedString(string: label, attributes: attrs)
-        result[label] = CachedLabel(string: str, size: str.size())
-    }
-    return result
-}()
+    let str = NSAttributedString(string: text, attributes: attrs)
+    let entry = CachedLabel(string: str, size: str.size())
+    cachedLabels[text] = entry
+    return entry
+}
 
-private func drawRow(label: String, barX: CGFloat, barY: CGFloat, labelX: CGFloat, drawBarFill: (CGFloat, CGFloat) -> Void) {
-    if let cached = cachedLabels[label] {
-        let labelY = barY + (barHeight - cached.size.height) / 2
-        cached.string.draw(at: NSPoint(x: labelX + labelWidth - cached.size.width, y: labelY))
-    }
+private func drawRow(label text: String, barX: CGFloat, barY: CGFloat, labelX: CGFloat, drawBarFill: (CGFloat, CGFloat) -> Void) {
+    let cached = label(text)
+    let labelY = barY + (barHeight - cached.size.height) / 2
+    cached.string.draw(at: NSPoint(x: labelX + labelWidth - cached.size.width, y: labelY))
     drawBarFill(barX, barY)
 }
 
-func renderIcon(pct5h: Double, pct7d: Double) -> NSImage {
+/// Two labeled bars. Pro/Max plans pass ("5h", session) over ("7d", weekly);
+/// Ultra has no session limit and passes ("7d", weekly) over ("F", Fable weekly).
+func renderIcon(top: (String, Double), bottom: (String, Double)) -> NSImage {
     let image = NSImage(size: NSSize(width: iconWidth, height: iconHeight), flipped: true) { _ in
         let offset = logoSize + logoGap
         let barX = offset + labelWidth + labelGap
@@ -46,11 +48,11 @@ func renderIcon(pct5h: Double, pct7d: Double) -> NSImage {
 
         drawClaudeLogo(x: 0, y: (iconHeight - logoSize) / 2, size: logoSize)
 
-        drawRow(label: "5h", barX: barX, barY: topY, labelX: offset) { x, y in
-            drawBar(x: x, y: y, width: barWidth, height: barHeight, cornerRadius: cornerRadius, pct: pct5h)
+        drawRow(label: top.0, barX: barX, barY: topY, labelX: offset) { x, y in
+            drawBar(x: x, y: y, width: barWidth, height: barHeight, cornerRadius: cornerRadius, pct: top.1)
         }
-        drawRow(label: "7d", barX: barX, barY: bottomY, labelX: offset) { x, y in
-            drawBar(x: x, y: y, width: barWidth, height: barHeight, cornerRadius: cornerRadius, pct: pct7d)
+        drawRow(label: bottom.0, barX: barX, barY: bottomY, labelX: offset) { x, y in
+            drawBar(x: x, y: y, width: barWidth, height: barHeight, cornerRadius: cornerRadius, pct: bottom.1)
         }
         return true
     }

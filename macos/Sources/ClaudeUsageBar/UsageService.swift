@@ -67,6 +67,18 @@ class UsageService: ObservableObject {
     var pct5h: Double { (usage?.fiveHour?.utilization ?? 0) / 100.0 }
     var pct7d: Double { (usage?.sevenDay?.utilization ?? 0) / 100.0 }
     var pctExtra: Double { (usage?.extraUsage?.utilization ?? 0) / 100.0 }
+    var pctScoped: Double? { usage?.scopedWeekly?.percent.map { $0 / 100.0 } }
+    var scopedName: String { usage?.scopedWeekly?.scopeName ?? "Model" }
+    /// Short menu bar label for the scoped weekly bar ("F" for Fable).
+    var scopedShortLabel: String { String(scopedName.prefix(1)).uppercased() }
+
+    /// Whether the menu bar shows the 5-hour bar. Remembered across launches
+    /// so the icon does not flicker before the first fetch.
+    var showsSessionLimit: Bool {
+        if let usage { return usage.hasSessionLimit }
+        return UserDefaults.standard.object(forKey: Self.showsSessionKey) as? Bool ?? true
+    }
+    static let showsSessionKey = "menuBarShowsSessionLimit"
     var reset5h: Date? { usage?.fiveHour?.resetsAtDate }
     var reset7d: Date? { usage?.sevenDay?.resetsAtDate }
 
@@ -278,7 +290,8 @@ class UsageService: ObservableObject {
             usage = reconciled
             lastError = nil
             lastUpdated = Date()
-            historyService?.recordDataPoint(pct5h: pct5h, pct7d: pct7d)
+            UserDefaults.standard.set(reconciled.hasSessionLimit, forKey: Self.showsSessionKey)
+            historyService?.recordDataPoint(pct5h: pct5h, pct7d: pct7d, pctScoped: pctScoped)
             notificationService?.checkAndNotify(pct5h: pct5h, pct7d: pct7d, pctExtra: pctExtra)
             if currentInterval != baseInterval {
                 currentInterval = baseInterval

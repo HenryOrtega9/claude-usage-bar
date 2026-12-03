@@ -60,8 +60,8 @@ class UsageHistoryService: ObservableObject {
 
     // MARK: - Record
 
-    func recordDataPoint(pct5h: Double, pct7d: Double) {
-        let point = UsageDataPoint(pct5h: pct5h, pct7d: pct7d)
+    func recordDataPoint(pct5h: Double, pct7d: Double, pctScoped: Double? = nil) {
+        let point = UsageDataPoint(pct5h: pct5h, pct7d: pct7d, pctScoped: pctScoped)
         history.dataPoints.append(point)
         isDirty = true
         startFlushTimerIfNeeded()
@@ -116,11 +116,14 @@ class UsageHistoryService: ObservableObject {
             guard !bucket.isEmpty else { return nil }
             let avgPct5h = bucket.map(\.pct5h).reduce(0, +) / Double(bucket.count)
             let avgPct7d = bucket.map(\.pct7d).reduce(0, +) / Double(bucket.count)
+            let scoped = bucket.compactMap(\.pctScoped)
+            let avgScoped = scoped.isEmpty ? nil : scoped.reduce(0, +) / Double(scoped.count)
             let avgTimestamp = bucket.map { $0.timestamp.timeIntervalSince1970 }.reduce(0, +) / Double(bucket.count)
             return UsageDataPoint(
                 timestamp: Date(timeIntervalSince1970: avgTimestamp),
                 pct5h: avgPct5h,
-                pct7d: avgPct7d
+                pct7d: avgPct7d,
+                pctScoped: avgScoped
             )
         }
     }

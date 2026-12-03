@@ -19,6 +19,20 @@ struct UsageResponse: Codable {
         case extraUsage = "extra_usage"
     }
 
+    /// True when the plan reports a 5-hour session limit (Pro, Max). Ultra
+    /// reports only weekly limits, so this is false there.
+    var hasSessionLimit: Bool {
+        if let limits, !limits.isEmpty {
+            return limits.contains { $0.kind == "session" }
+        }
+        return fiveHour != nil
+    }
+
+    /// The first per-model weekly limit (currently Fable), if any.
+    var scopedWeekly: LimitEntry? {
+        limits?.first { $0.kind == "weekly_scoped" }
+    }
+
     func reconciled(with previous: UsageResponse?, now: Date = Date()) -> UsageResponse {
         UsageResponse(
             fiveHour: fiveHour?.reconciled(
